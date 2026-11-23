@@ -50,7 +50,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.2.0",
-    "ruff>=0.4.0",
+    "ruff>=0.15.0",
+    "ty>=0.0.108",
+    "bandit[toml]>=1.9.0",
     "mypy>=1.10.0",
     "pre-commit>=3.7.0",
 ]
@@ -78,6 +80,14 @@ python_magnetworkflows = ["**"]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+# git submodules and local virtualenvs are linted in their own repositories
+extend-exclude = [
+    "python_magnetapi",
+    "python_magnetcooling",
+    "python_magnetcooling.orig",
+    "python_magnetunits",
+    "magnetworkflows-env",
+]
 
 [tool.ruff.lint]
 select = [
@@ -102,6 +112,27 @@ python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true   # feel++ stubs are not available
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.ty.src]
+include = ["python_magnetworkflows", "tests"]
+
+[tool.ty.analysis]
+# feel++ is installed as a Debian system package and may be absent (e.g. in CI)
+allowed-unresolved-imports = ["feelpp.**"]
+
+[tool.bandit]
+exclude_dirs = [
+    "tests",
+    "build",
+    "python_magnetapi",
+    "python_magnetcooling",
+    "python_magnetcooling.orig",
+    "python_magnetunits",
+    "magnetworkflows-env",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
