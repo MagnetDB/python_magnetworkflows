@@ -74,8 +74,13 @@ For Linux/Mac Os X:
 ```bash
 $ python3 -m venv --system-site-packages magnetworkflows-env
 $ source ./magnetworkflows-env/bin/activate
+$ python3 -m pip install python_magnetcooling
 $ python3 -m pip install -e ".[dev]"
 ```
+
+> [!NOTE]
+> Installing python_magnetcooling shall be done prior to install python_magnetworkflows
+> Make sure that you run git submodule init --recursive once you have clone the repo
 
 Use `deactivate` to qui the virtual environment
 
@@ -251,4 +256,27 @@ python -m python_magnetworkflows.cli \
 ```
 
 It must converge in 2 iterations
+
+## Development
+
+Code quality tools are installed with the `dev` extra (`pip install -e ".[dev]"`)
+and configured in `pyproject.toml`:
+
+```bash
+ruff check .                                     # lint
+ruff format .                                    # format
+ty check                                         # type check
+bandit -c pyproject.toml -r python_magnetworkflows/  # security scan
+```
+
+To run them automatically on each commit:
+
+```bash
+pre-commit install
+pre-commit run --all-files
+```
+
+> [!NOTE]
+> The `ty` pre-commit hook runs from the active virtualenv, so activate
+> `magnetworkflows-env` before committing.
 
