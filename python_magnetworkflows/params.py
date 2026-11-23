@@ -11,6 +11,7 @@ value: name of the method to compute name
 """
 
 import os
+
 import pandas as pd
 
 CFGDIR_PLACEHOLDER = "$cfgdir"
@@ -30,10 +31,8 @@ def resolve_cfgdir_path(path: str, basedir: str) -> str:
     return path.replace(CFGDIR_PLACEHOLDER, basedir)
 
 
-def getTarget(
-    targetdefs: dict, name: str, csv: pd.DataFrame, debug: bool = False
-) -> pd.DataFrame:
-    print(f"*** getTarget: cwd={ os.getcwd() } name={name} csv={len(csv.columns)} columns", flush=True)
+def getTarget(targetdefs: dict, name: str, csv: pd.DataFrame, debug: bool = False) -> pd.DataFrame:
+    print(f"*** getTarget: cwd={os.getcwd()} name={name} csv={len(csv.columns)} columns", flush=True)
 
     defs = targetdefs[name]
 
@@ -53,8 +52,8 @@ def getTarget(
     # rename columns
     dict_columns = {}
     for col in _filtered_df.columns:
-        cname = col.replace(f'{defs["post"]["type"]}_', "")
-        cname = cname.replace(f'_{defs["post"]["math"]}', "")
+        cname = col.replace(f"{defs['post']['type']}_", "")
+        cname = cname.replace(f"_{defs['post']['math']}", "")
         dict_columns[col] = cname
     df = _filtered_df.copy(deep=True).rename(columns=dict_columns)
 

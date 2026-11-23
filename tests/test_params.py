@@ -4,11 +4,10 @@ Tests for python_magnetworkflows.params
 All tests in this file are pure Python — no feelpp dependency.
 """
 
-import pytest
 import pandas as pd
+import pytest
 
-from python_magnetworkflows.params import CFGDIR_PLACEHOLDER, getTarget, getparam, resolve_cfgdir_path
-
+from python_magnetworkflows.params import CFGDIR_PLACEHOLDER, getparam, getTarget, resolve_cfgdir_path
 
 # ---------------------------------------------------------------------------
 # resolve_cfgdir_path
@@ -124,7 +123,9 @@ def power_m_targetdefs():
 
 def test_getTarget_filters_columns(power_csv, power_m_targetdefs):
     df = getTarget(power_m_targetdefs, "PowerM", power_csv)
-    assert all("Statistics_PowerM" in col or col == list(df.columns)[0] for col in power_csv.columns if col in df.columns)
+    assert all(
+        "Statistics_PowerM" in col or col == list(df.columns)[0] for col in power_csv.columns if col in df.columns
+    )
     assert "Unrelated_Col" not in df.columns
     assert "Statistics_Power_H1_integrate" not in df.columns
 

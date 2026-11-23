@@ -20,7 +20,7 @@ def exportResults(
     table_final,
     dict_df: dict,
     global_df=None,
-    suffix: str = None,
+    suffix: str | None = None,
 ):
     # Sum L*I², product I for Mutual
     sumLI2 = 0
@@ -33,7 +33,7 @@ def exportResults(
         table_final[f"{prefix}I[A]"] = dict_df[target]["target"]
         table_final[f"{prefix}flow[l/s]"] = dict_df[target]["flow"] * 1e3
         table_final[f"{prefix}Tout[K]"] = dict_df[target]["Tout"]
-        Tout_site = dict_df[target].get("MSite_Tout")
+        Tout_assembly = dict_df[target].get("Assembly_Tout")
 
         sumLI2 += dict_df[target]["L"] * dict_df[target]["target"] ** 2
         productI *= dict_df[target]["target"]
@@ -43,7 +43,7 @@ def exportResults(
                 print(f"dict key={key}", flush=True)
             if isinstance(df, pd.DataFrame):
                 # df is dataframe -> set new index
-                df["I"] = f'I={dict_df[target]["target"]}A'
+                df["I"] = f"I={dict_df[target]['target']}A"
                 df.set_index("I", inplace=True)
                 df_T = df.T
                 if args.debug:
@@ -65,9 +65,9 @@ def exportResults(
                             # if helix, calculate Ucoil 2 helices by 2
                             nH = int(columnName.split("H", 1)[1])
 
-                            Uname = f"{prefix}Ucoil_H{nH-1}H{nH}[V]"
+                            Uname = f"{prefix}Ucoil_H{nH - 1}H{nH}[V]"
                             if nH % 2:
-                                Uname = f"{prefix}Ucoil_H{nH}H{nH+1}[V]"
+                                Uname = f"{prefix}Ucoil_H{nH}H{nH + 1}[V]"
 
                             if Uname in table_final.columns:
                                 table_final[Uname] += columnData.iloc[-1]
@@ -75,16 +75,14 @@ def exportResults(
                                 table_final[Uname] = columnData.iloc[-1]
 
                         else:
-                            table_final[f"{prefix}Ucoil_{columnName}[V]"] = (
-                                columnData.iloc[-1]
-                            )
+                            table_final[f"{prefix}Ucoil_{columnName}[V]"] = columnData.iloc[-1]
 
             elif isinstance(df, dict):
                 # df is a dict of df, change index and concat them in a single dataframe
                 list_dfT = []
                 for _key, _df in df.items():
                     if isinstance(_df, pd.DataFrame):
-                        _df["I"] = f'{_key}_I={dict_df[target]["target"]}A'
+                        _df["I"] = f"{_key}_I={dict_df[target]['target']}A"
                         _df.set_index("I", inplace=True)
                         print(f"append to list_dfT (key={_key}, col={len(_df.columns.tolist())}):\n{_df}", flush=True)
                         list_dfT.append(_df)
@@ -123,7 +121,8 @@ def exportResults(
                         "statsStressH": "Pa",
                         "statsVonMisesH": "Pa",
                     }
-                    for columnName, columnData in dfT.items():
+                    for column, columnData in dfT.items():
+                        columnName = str(column)  # column labels are strings (e.g. "H1", "R2")
                         if args.debug:
                             print(f"columnName={columnName}", flush=True)
                             print(f"columnData={columnData.keys()}", flush=True)
@@ -132,83 +131,59 @@ def exportResults(
                                 # if helices, calculate measures 2 helices by 2
                                 nH = int(columnName.split("H", 1)[1])
 
-                                Tname = (
-                                    f"{prefix}{T}{symbol}_H{nH-1}H{nH}[{T_unit[key]}]"
-                                )
+                                Tname = f"{prefix}{T}{symbol}_H{nH - 1}H{nH}[{T_unit[key]}]"
                                 if nH % 2:
-                                    Tname = f"{prefix}{T}{symbol}_H{nH}H{nH+1}[{T_unit[key]}]"
+                                    Tname = f"{prefix}{T}{symbol}_H{nH}H{nH + 1}[{T_unit[key]}]"
 
                                 if Tname in table_final.columns:
                                     table_final[Tname] = T_method[T](
                                         table_final[Tname].iloc[-1],
-                                        dfT.loc[
-                                            f'{T}{symbol}_I={dict_df[target]["target"]}A'
-                                        ][columnName],
+                                        dfT.loc[f"{T}{symbol}_I={dict_df[target]['target']}A"][columnName],
                                     )
                                 else:
-                                    table_final[Tname] = dfT.loc[
-                                        f'{T}{symbol}_I={dict_df[target]["target"]}A'
-                                    ][columnName]
+                                    table_final[Tname] = dfT.loc[f"{T}{symbol}_I={dict_df[target]['target']}A"][
+                                        columnName
+                                    ]
 
                             elif not re.search(r"_?R\d+", columnName):
-                                table_final[
-                                    f"{prefix}{T}{symbol}_{columnName}[{T_unit[key]}]"
-                                ] = dfT.loc[
-                                    f'{T}{symbol}_I={dict_df[target]["target"]}A'
-                                ][
-                                    columnName
-                                ]
+                                table_final[f"{prefix}{T}{symbol}_{columnName}[{T_unit[key]}]"] = dfT.loc[
+                                    f"{T}{symbol}_I={dict_df[target]['target']}A"
+                                ][columnName]
                         if symbol != "DisplH":  # DisplH doesn't have mean <- fix !
                             if "H" in columnName:
                                 # if helices, calculate mean 2 helices by 2 with area values
                                 nH = int(columnName.split("H", 1)[1])
 
-                                Tname = (
-                                    f"{prefix}Mean{symbol}_H{nH-1}H{nH}[{T_unit[key]}]"
-                                )
+                                Tname = f"{prefix}Mean{symbol}_H{nH - 1}H{nH}[{T_unit[key]}]"
                                 if nH % 2:
-                                    Tname = f"{prefix}Mean{symbol}_H{nH}H{nH+1}[{T_unit[key]}]"
-                                    Area = (
-                                        parameters[f"Area_{prefix}H{nH}"]
-                                        + parameters[f"Area_{prefix}H{nH+1}"]
-                                    )
+                                    Tname = f"{prefix}Mean{symbol}_H{nH}H{nH + 1}[{T_unit[key]}]"
+                                    Area = parameters[f"Area_{prefix}H{nH}"] + parameters[f"Area_{prefix}H{nH + 1}"]
                                 else:
-                                    Area = (
-                                        parameters[f"Area_{prefix}H{nH-1}"]
-                                        + parameters[f"Area_{prefix}H{nH}"]
-                                    )
+                                    Area = parameters[f"Area_{prefix}H{nH - 1}"] + parameters[f"Area_{prefix}H{nH}"]
 
                                 if Tname in table_final.columns:
                                     table_final[Tname] = (
                                         table_final[Tname].iloc[-1]
-                                        + dfT.loc[
-                                            f'Mean{symbol}_I={dict_df[target]["target"]}A'
-                                        ][columnName]
+                                        + dfT.loc[f"Mean{symbol}_I={dict_df[target]['target']}A"][columnName]
                                         * parameters[f"Area_{prefix}H{nH}"]
                                     ) / Area
                                 else:
                                     table_final[Tname] = (
-                                        dfT.loc[
-                                            f'Mean{symbol}_I={dict_df[target]["target"]}A'
-                                        ][columnName]
+                                        dfT.loc[f"Mean{symbol}_I={dict_df[target]['target']}A"][columnName]
                                         * parameters[f"Area_{prefix}H{nH}"]
                                     )
 
                             elif not re.search(r"_?R\d+", columnName):
-                                table_final[
-                                    f"{prefix}Mean{symbol}_{columnName}[{T_unit[key]}]"
-                                ] = dfT.loc[
-                                    f'Mean{symbol}_I={dict_df[target]["target"]}A'
-                                ][
-                                    columnName
-                                ]
+                                table_final[f"{prefix}Mean{symbol}_{columnName}[{T_unit[key]}]"] = dfT.loc[
+                                    f"Mean{symbol}_I={dict_df[target]['target']}A"
+                                ][columnName]
 
         for columnName, columnData in table_final.items():
             # Add R=Ucoil/I to table_final
             if columnName.startswith(f"{prefix}Ucoil"):
-                table_final[
-                    columnName.replace("Ucoil", "R").replace("[V]", "[ohm]")
-                ] = (columnData / dict_df[target]["target"])
+                table_final[columnName.replace("Ucoil", "R").replace("[V]", "[ohm]")] = (
+                    columnData / dict_df[target]["target"]
+                )
 
         if dict_df[target]["L"] != 0:
             table_final[f"{prefix}L[H]"] = dict_df[target]["L"]
@@ -218,23 +193,19 @@ def exportResults(
         os.makedirs(outdir, exist_ok=True)
         table.to_csv(f"{outdir}/values.csv", index=False)
 
-    if Tout_site:
-        table_final["MSite_Tout[K]"] = Tout_site
+    if Tout_assembly:
+        table_final["Assembly_Tout[K]"] = Tout_assembly
     if "mag" in args.cfgfile:
         df = pd.read_csv("magnetic.measures/values.csv")
         table_final["B0[T]"] = df["Points_B0_expr_Bz"].iloc[-1]
         if len(dict_df) == 1:
             # if only one magnet calculate inductance
             table_final["L[H]"] = (
-                2
-                * df["Statistics_MagneticEnergy_integrate"].iloc[-1]
-                / (dict_df[target]["target"] ** 2)
+                2 * df["Statistics_MagneticEnergy_integrate"].iloc[-1] / (dict_df[target]["target"] ** 2)
             )
         elif sumLI2 != 0:
             # if several magnets, calculate mutual
-            table_final["M[H]"] = (
-                df["Statistics_MagneticEnergy_integrate"].iloc[-1] - sumLI2 / 2
-            ) / productI
+            table_final["M[H]"] = (df["Statistics_MagneticEnergy_integrate"].iloc[-1] - sumLI2 / 2) / productI
 
     table_final.set_index("measures", inplace=True)
     if suffix is None:

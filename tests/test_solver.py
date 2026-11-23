@@ -16,7 +16,6 @@ pytestmark = pytest.mark.feelpp
 
 from python_magnetworkflows import solver  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Smoke test — verify the module has the expected public API
 # ---------------------------------------------------------------------------

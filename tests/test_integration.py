@@ -26,9 +26,7 @@ pytest.importorskip("feelpp.core")
 
 pytestmark = [pytest.mark.feelpp, pytest.mark.slow]
 
-from python_magnetworkflows.args import options  # noqa: E402
-from python_magnetworkflows.oneconfig import oneconfig  # noqa: E402
-
+from python_magnetworkflows import cli  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helper
@@ -43,12 +41,22 @@ def _cfg(data_dir: str, *parts: str) -> str:
     return path
 
 
+def _run_cli(monkeypatch, argv: list[str]) -> int:
+    """Run ``python -m python_magnetworkflows.cli`` in-process with ``argv``.
+
+    ``cli.main`` performs the full setup (cfg parsing, feelpp init, mdata
+    loading) before calling ``oneconfig``, exactly as the example scripts do.
+    """
+    monkeypatch.setattr("sys.argv", ["python_magnetworkflows.cli", *argv])
+    return cli.main()
+
+
 # ---------------------------------------------------------------------------
 # HLTEST — helix magnet, single config (mirrors examples/HLTEST.sh)
 # ---------------------------------------------------------------------------
 
 
-def test_hltest_helix_oneconfig(feelpp_test_data, tmp_path):
+def test_hltest_helix_oneconfig(feelpp_test_data, monkeypatch):
     """
     Smoke integration test mirroring examples/HLTEST.sh.
 
@@ -67,21 +75,20 @@ def test_hltest_helix_oneconfig(feelpp_test_data, tmp_path):
             "flow": flow,
         }
     }
-    parser = options("integration-test", "")
-    args = parser.parse_args(
-        [
-            cfg,
-            "--mdata", json.dumps(mdata),
-            "--cooling", "mean",
-            "--eps", "1e-3",
-            "--no-update-cooling",
-        ]
-    )
+    argv = [
+        cfg,
+        "--wd",
+        os.path.dirname(cfg),
+        "--mdata",
+        json.dumps(mdata),
+        "--cooling",
+        "mean",
+        "--eps",
+        "1e-3",
+        "--no-update-cooling",
+    ]
 
-    table, dict_df, _ = oneconfig(cfg, None, args, wd=str(tmp_path))
-
-    assert table is not None
-    assert dict_df is not None
+    assert _run_cli(monkeypatch, argv) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +96,7 @@ def test_hltest_helix_oneconfig(feelpp_test_data, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_m9bitters_bitter_oneconfig(feelpp_test_data, tmp_path):
+def test_m9bitters_bitter_oneconfig(feelpp_test_data, monkeypatch):
     """
     Minimal integration test for a bitter-type magnet (single current step).
 
@@ -113,17 +120,16 @@ def test_m9bitters_bitter_oneconfig(feelpp_test_data, tmp_path):
             "flow": flow,
         }
     }
-    parser = options("integration-test", "")
-    args = parser.parse_args(
-        [
-            cfg,
-            "--mdata", json.dumps(mdata),
-            "--cooling", "gradHZ",
-            "--eps", "1e-3",
-        ]
-    )
+    argv = [
+        cfg,
+        "--wd",
+        os.path.dirname(cfg),
+        "--mdata",
+        json.dumps(mdata),
+        "--cooling",
+        "gradHZ",
+        "--eps",
+        "1e-3",
+    ]
 
-    table, dict_df, _ = oneconfig(cfg, None, args, wd=str(tmp_path))
-
-    assert table is not None
-    assert dict_df is not None
+    assert _run_cli(monkeypatch, argv) == 0

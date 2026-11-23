@@ -6,16 +6,16 @@ It generates a shell script with all parameter combinations and executes them
 using MPI parallelization.
 """
 
-import sys
-import os
-import subprocess
 import argparse
 import configparser
+import os
+import subprocess
+import sys
 
 
 def main():
     """Main entry point for parametric simulation runner.
-    
+
     This function:
     1. Parses command-line arguments for simulation parameters
     2. Reads the Feel++ configuration file to extract directory and mesh settings
@@ -27,10 +27,10 @@ def main():
     5. Constructs MPI commands with proper arguments
     6. Executes the generated shell script
     7. Cleans up temporary files
-    
+
     Returns:
         int: Exit code (0 for success)
-        
+
     Note:
         - Heat correlations and friction models are only varied for cooling methods
           containing 'H' (gradH, gradHZ, gradHZH, meanH)
@@ -95,7 +95,7 @@ def main():
 
     feelpp_config = configparser.ConfigParser()
     basedir = None
-    with open(args.cfgfile, "r") as inputcfg:
+    with open(args.cfgfile) as inputcfg:
         feelpp_config.read_string("[DEFAULT]\n[main]\n" + inputcfg.read())
         feelpp_directory = feelpp_config["main"]["directory"]
         feelpp_directory = feelpp_directory.split("/")

@@ -7,16 +7,17 @@ parameters and the target/postvalue configurations consumed by oneconfig.
 
 import os
 
-from python_magnetcooling import WaterFlow
 from python_magnetcooling.cooling import getDT, getHeatCoeff
 
+from python_magnetcooling import WaterFlow
+
 from .magnet_type import (
-    MagnetType,
     DEFAULT_FUZZY_FACTOR_BITTER,
     DEFAULT_FUZZY_FACTOR_HELIX,
     DEFAULT_INDUCTANCE,
     DEFAULT_PEXTRA,
     DEFAULT_RELAX,
+    MagnetType,
     validate_magnet_config,
 )
 
@@ -103,8 +104,8 @@ def create_measure_dict(
     post_type: str,
     post_math: str,
     unit: str,
-    params: list = None,
-    control_params: list = None,
+    params: list | None = None,
+    control_params: list | None = None,
 ) -> dict:
     """
     Factory function for creating measurement dictionaries.
@@ -148,18 +149,9 @@ def build_power_measures(magnet_type: MagnetType, mfilter: str, patterns: dict) 
     csv_file = "heat.measures/values.csv"
 
     return {
-        "PowerM": create_measure_dict(
-            "PowerM", csv_file, patterns["power_m"],
-            "Statistics_PowerM", "integrate", "W"
-        ),
-        "PowerH": create_measure_dict(
-            "PowerH", csv_file, patterns["power_h"],
-            "Statistics_Power", "integrate", "W"
-        ),
-        "Flux": create_measure_dict(
-            "Flux", csv_file, patterns["flux"],
-            "Statistics_Flux", "integrate", "W"
-        ),
+        "PowerM": create_measure_dict("PowerM", csv_file, patterns["power_m"], "Statistics_PowerM", "integrate", "W"),
+        "PowerH": create_measure_dict("PowerH", csv_file, patterns["power_h"], "Statistics_Power", "integrate", "W"),
+        "Flux": create_measure_dict("Flux", csv_file, patterns["flux"], "Statistics_Flux", "integrate", "W"),
     }
 
 
@@ -245,30 +237,12 @@ def build_temperature_measures(magnet_type: MagnetType, mfilter: str, patterns: 
     csv_file = "heat.measures/values.csv"
 
     return {
-        "MinT": create_measure_dict(
-            "MinT", csv_file, patterns["stat_t_min"],
-            "Statistics_Stat_T", "min", "K"
-        ),
-        "MeanT": create_measure_dict(
-            "MeanT", csv_file, patterns["stat_t_mean"],
-            "Statistics_Stat_T", "mean", "K"
-        ),
-        "MaxT": create_measure_dict(
-            "MaxT", csv_file, patterns["stat_t_max"],
-            "Statistics_Stat_T", "max", "K"
-        ),
-        "MinTH": create_measure_dict(
-            "MinTH", csv_file, patterns["t_min"],
-            "Statistics_T", "min", "K"
-        ),
-        "MeanTH": create_measure_dict(
-            "MeanTH", csv_file, patterns["t_mean"],
-            "Statistics_T", "mean", "K"
-        ),
-        "MaxTH": create_measure_dict(
-            "MaxTH", csv_file, patterns["t_max"],
-            "Statistics_T", "max", "K"
-        ),
+        "MinT": create_measure_dict("MinT", csv_file, patterns["stat_t_min"], "Statistics_Stat_T", "min", "K"),
+        "MeanT": create_measure_dict("MeanT", csv_file, patterns["stat_t_mean"], "Statistics_Stat_T", "mean", "K"),
+        "MaxT": create_measure_dict("MaxT", csv_file, patterns["stat_t_max"], "Statistics_Stat_T", "max", "K"),
+        "MinTH": create_measure_dict("MinTH", csv_file, patterns["t_min"], "Statistics_T", "min", "K"),
+        "MeanTH": create_measure_dict("MeanTH", csv_file, patterns["t_mean"], "Statistics_T", "mean", "K"),
+        "MaxTH": create_measure_dict("MaxTH", csv_file, patterns["t_max"], "Statistics_T", "max", "K"),
     }
 
 
@@ -288,68 +262,48 @@ def build_mechanical_measures(magnet_type: MagnetType, mfilter: str, patterns: d
 
     return {
         "MinDispl": create_measure_dict(
-            "MinDispl", csv_file, patterns["stat_displ_min"],
-            "Statistics_Stat_Displ", "min", "m"
+            "MinDispl", csv_file, patterns["stat_displ_min"], "Statistics_Stat_Displ", "min", "m"
         ),
         "MaxDispl": create_measure_dict(
-            "MaxDispl", csv_file, patterns["stat_displ_max"],
-            "Statistics_Stat_Displ", "max", "m"
+            "MaxDispl", csv_file, patterns["stat_displ_max"], "Statistics_Stat_Displ", "max", "m"
         ),
         "MinStress": create_measure_dict(
-            "MinStress", csv_file, patterns["stat_stress_min"],
-            "Statistics_Stat_Stress", "min", "Pa"
+            "MinStress", csv_file, patterns["stat_stress_min"], "Statistics_Stat_Stress", "min", "Pa"
         ),
         "MeanStress": create_measure_dict(
-            "MeanStress", csv_file, patterns["stat_stress_mean"],
-            "Statistics_Stat_Stress", "mean", "Pa"
+            "MeanStress", csv_file, patterns["stat_stress_mean"], "Statistics_Stat_Stress", "mean", "Pa"
         ),
         "MaxStress": create_measure_dict(
-            "MaxStress", csv_file, patterns["stat_stress_max"],
-            "Statistics_Stat_Stress", "max", "Pa"
+            "MaxStress", csv_file, patterns["stat_stress_max"], "Statistics_Stat_Stress", "max", "Pa"
         ),
         "MinVonMises": create_measure_dict(
-            "MinVonMises", csv_file, patterns["stat_vonmises_min"],
-            "Statistics_Stat_VonMises", "min", "Pa"
+            "MinVonMises", csv_file, patterns["stat_vonmises_min"], "Statistics_Stat_VonMises", "min", "Pa"
         ),
         "MeanVonMises": create_measure_dict(
-            "MeanVonMises", csv_file, patterns["stat_vonmises_mean"],
-            "Statistics_Stat_VonMises", "mean", "Pa"
+            "MeanVonMises", csv_file, patterns["stat_vonmises_mean"], "Statistics_Stat_VonMises", "mean", "Pa"
         ),
         "MaxVonMises": create_measure_dict(
-            "MaxVonMises", csv_file, patterns["stat_vonmises_max"],
-            "Statistics_Stat_VonMises", "max", "Pa"
+            "MaxVonMises", csv_file, patterns["stat_vonmises_max"], "Statistics_Stat_VonMises", "max", "Pa"
         ),
-        "MinDisplH": create_measure_dict(
-            "MinDisplH", csv_file, patterns["displ_min"],
-            "Statistics_Displ", "min", "m"
-        ),
-        "MaxDisplH": create_measure_dict(
-            "MaxDisplH", csv_file, patterns["displ_max"],
-            "Statistics_Displ", "max", "m"
-        ),
+        "MinDisplH": create_measure_dict("MinDisplH", csv_file, patterns["displ_min"], "Statistics_Displ", "min", "m"),
+        "MaxDisplH": create_measure_dict("MaxDisplH", csv_file, patterns["displ_max"], "Statistics_Displ", "max", "m"),
         "MinStressH": create_measure_dict(
-            "MinStressH", csv_file, patterns["stress_min"],
-            "Statistics_Stress", "min", "Pa"
+            "MinStressH", csv_file, patterns["stress_min"], "Statistics_Stress", "min", "Pa"
         ),
         "MeanStressH": create_measure_dict(
-            "MeanStressH", csv_file, patterns["stress_mean"],
-            "Statistics_Stress", "mean", "Pa"
+            "MeanStressH", csv_file, patterns["stress_mean"], "Statistics_Stress", "mean", "Pa"
         ),
         "MaxStressH": create_measure_dict(
-            "MaxStressH", csv_file, patterns["stress_max"],
-            "Statistics_Stress", "max", "Pa"
+            "MaxStressH", csv_file, patterns["stress_max"], "Statistics_Stress", "max", "Pa"
         ),
         "MinVonMisesH": create_measure_dict(
-            "MinVonMisesH", csv_file, patterns["vonmises_min"],
-            "Statistics_VonMises", "min", "Pa"
+            "MinVonMisesH", csv_file, patterns["vonmises_min"], "Statistics_VonMises", "min", "Pa"
         ),
         "MeanVonMisesH": create_measure_dict(
-            "MeanVonMisesH", csv_file, patterns["vonmises_mean"],
-            "Statistics_VonMises", "mean", "Pa"
+            "MeanVonMisesH", csv_file, patterns["vonmises_mean"], "Statistics_VonMises", "mean", "Pa"
         ),
         "MaxVonMisesH": create_measure_dict(
-            "MaxVonMisesH", csv_file, patterns["vonmises_max"],
-            "Statistics_VonMises", "max", "Pa"
+            "MaxVonMisesH", csv_file, patterns["vonmises_max"], "Statistics_VonMises", "max", "Pa"
         ),
     }
 
@@ -412,9 +366,7 @@ def configure_magnet_target(
         "name": f"Intensity_{mfilter}",
         "post": {"type": "Statistics_Intensity", "math": "integrate"},
         "waterflow": WaterFlow.from_file(
-            values["flow"]
-            if os.path.isabs(values["flow"])
-            else os.path.join(pwd, values["flow"])
+            values["flow"] if os.path.isabs(values["flow"]) else os.path.join(pwd, values["flow"])
         ),
     }
 
@@ -449,7 +401,7 @@ def configure_magnet_target(
 
 def configure_magnet_postvalues(
     temp_measures: dict,
-    mech_measures: dict = None,
+    mech_measures: dict | None = None,
 ) -> dict:
     """
     Configure post-processing values for a magnet.
@@ -542,11 +494,8 @@ def loadMdata(e, pwd: str, args, targets: dict, postvalues: dict):
             mech_measures = build_mechanical_measures(magnet_type, mfilter, patterns)
 
         targets[f"{mfilter}I"] = configure_magnet_target(
-            mfilter, magnet_type, values, pwd, args,
-            patterns, power_measures, heat_params, e
+            mfilter, magnet_type, values, pwd, args, patterns, power_measures, heat_params, e
         )
-        postvalues[f"{mfilter}I"] = configure_magnet_postvalues(
-            temp_measures, mech_measures
-        )
+        postvalues[f"{mfilter}I"] = configure_magnet_postvalues(temp_measures, mech_measures)
 
     return (targets, postvalues)

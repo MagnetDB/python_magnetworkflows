@@ -2,19 +2,19 @@
 Run feelpp model
 """
 
-import sys
-import os
 import configparser
 import json
+import os
+import sys
 from warnings import simplefilter
 
 import pandas as pd
 
+from .args import options
+from .export import exportResults
+from .measures import loadMdata
 from .oneconfig import oneconfig
 from .solver import init
-from .args import options
-from .measures import loadMdata
-from .export import exportResults
 
 # Supress pandas performance warnings
 simplefilter(action="ignore", category=pd.errors.PerformanceWarning)
@@ -24,7 +24,7 @@ def main():
     fname = "cli"
     description = "Cfpdes model"
     epilog = (
-        "Setup for Magnet or Site simulation\n"
+        "Setup for Magnet or Assembly simulation\n"
         "Workflow: actually fix current and compute cooling BCs using selected heatcorrelation\n"
         "\n"
         "Before running you need a flow_params for each magnet\n"
@@ -46,7 +46,7 @@ def main():
     meshmodel = ""
     feelpp_config = configparser.ConfigParser()
     basedir = None
-    with open(args.cfgfile, "r") as inputcfg:
+    with open(args.cfgfile) as inputcfg:
         feelpp_config.read_string("[DEFAULT]\n[main]\n" + inputcfg.read())
         if "case" in feelpp_config:
             dim = int(feelpp_config["case"]["dimension"])
@@ -75,7 +75,7 @@ def main():
 
     # Get Parameters from JSON model file
     parameters = {}
-    with open(jsonmodel, "r") as jsonfile:
+    with open(jsonmodel) as jsonfile:
         dict_json = json.loads(jsonfile.read())
         parameters = dict_json["Parameters"]
 
@@ -125,9 +125,7 @@ def main():
     if e.isMasterRank():
         print("Export result", flush=True)
         table_final = pd.DataFrame(["values"], columns=["measures"])
-        table_final, global_df = exportResults(
-            args, parameters, table, table_final, dict_df
-        )
+        table_final, global_df = exportResults(args, parameters, table, table_final, dict_df)
 
     if args.debug:
         print(f"end of cli, rank={e.worldCommPtr().localRank()}", flush=True)

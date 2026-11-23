@@ -1,17 +1,17 @@
-import pandas as pd
+import gc
+import re
+from typing import Any
 
-from .params import getTarget, getparam, resolve_cfgdir_path
+import pandas as pd
+from python_magnetcooling.cooling import steam  # used only for assembly-level mixing
 from python_magnetcooling.feelpp import FeelppThermalHydraulicAdapter
 from python_magnetcooling.thermohydraulics import (
     ThermalHydraulicCalculator,
     compute_mixed_outlet_temperature,
 )
-from python_magnetcooling.cooling import steam  # used only for site-level mixing
-
-import re
 from tabulate import tabulate
 
-import gc
+from .params import getparam, getTarget
 
 # Convergence tolerance for iterative flow calculation
 FLOW_CONVERGENCE_TOL = 1.0e-3
@@ -42,14 +42,14 @@ def natsortlist(list_):
 
 
 def init_dict_df(targets: dict, args):
-    dict_df = {}
+    dict_df: dict[str, dict[str, Any]] = {}
     for target, values in targets.items():
         # print(f"{target}: {values['objectif']}", flush=True)
         dict_df[target] = {
             "target": float(values["objectif"]),
             "flow": 0.0,
             "Tout": 0.0,
-            "MSite_Tout": 0.0,
+            "Assembly_Tout": 0.0,
             "L": float(values["inductance"]),
             "PowerM": pd.DataFrame(),
             "PowerH": pd.DataFrame(),
@@ -108,7 +108,7 @@ def init_dict_df(targets: dict, args):
 
 
 def read_measures_csv(measures_csv: dict, filename: str, debug: bool) -> dict:
-    with open(filename, "r") as file:
+    with open(filename) as file:
         if debug:
             print(f"read csv: {filename}", flush=True)
         measures_csv[filename] = pd.read_csv(file, sep=",")
@@ -141,8 +141,8 @@ def compute_error(
     print(f"*** compute_error: it={it}, targets={targets}, cooling={args.cooling}", flush=True)
     dict_df = init_dict_df(targets, args)
 
-    #y a un pb d'algo dans le cas: gradHZ  
-    # avec les noms des sorties du post pour la partie "Flux" 
+    # y a un pb d'algo dans le cas: gradHZ
+    # avec les noms des sorties du post pour la partie "Flux"
     # ("FluxZ" uniquement alors qu'on cherche une entree "Flux" -- error.py)
 
     table_ = [it]
@@ -154,7 +154,6 @@ def compute_error(
     List_VolMassout = []
     List_SpecHeatout = []
     List_Qout = []
-    Tw0 = None
 
     measures_csv = {}  # create dict for export csv to open them only once
     for target, values in targets.items():
@@ -170,13 +169,10 @@ def compute_error(
         measures_csv = read_measures_csv(measures_csv, filename, args.debug)
         print(f"{target}: read measures_csv {filename} with {len(measures_csv[filename].columns)} columns", flush=True)
 
-        filtered_df = getTarget(
-            targets, target, measures_csv[filename], args.debug
-        ).copy(deep=True)
+        filtered_df = getTarget(targets, target, measures_csv[filename], args.debug).copy(deep=True)
         print(f"{target}: filtered_df has {len(filtered_df.columns)} columns", flush=True)
         relax = float(values["relax"])
         fuzzy = float(values["fuzzy"])
-        pextra = float(values.get("pextra", 1))
 
         # TODO: add stats for filtered_df to table_: mean, ecart type, min/max??
 
@@ -236,9 +232,9 @@ def compute_error(
                 filename = param["csv"]
                 # measures_csv = read_measures_csv(measures_csv, filename, args.debug)
 
-                dict_df[target][name] = getTarget(
-                    {f"{name}": param}, name, measures_csv[filename], args.debug
-                ).copy(deep=True)
+                dict_df[target][name] = getTarget({f"{name}": param}, name, measures_csv[filename], args.debug).copy(
+                    deep=True
+                )
                 if args.debug:
                     print(f"{target}: {name}={dict_df[target][name]}", flush=True)
             else:
@@ -270,7 +266,7 @@ def compute_error(
         if args.debug:
             print(f"p_df: {dict_df[target].keys()}", flush=True)
             print(f"p_params: {p_params.keys()}", flush=True)
-            print(f'p_params[Tw]={p_params["Tw"]}', flush=True)
+            print(f"p_params[Tw]={p_params['Tw']}", flush=True)
 
         # for key in ["statsT", "statsTH"]:
         print(f"{target}: getTarget {postvalues[target].keys()}", flush=True)
@@ -300,11 +296,11 @@ def compute_error(
                     msg += f", list={type(values_[0])}  sorted"
                     dict_df[target][key] = natsortlist(values_).copy()
                 else:
-                    msg += f", list=empty"
-            if isinstance(values_, pd.core.frame.DataFrame):
+                    msg += ", list=empty"
+            if isinstance(values_, pd.DataFrame):
                 msg += " dataframe sorted"
                 dict_df[target][key] = natsortdataframe(values_).copy(deep=True)
-                msg += f", columns={dict_df[target][key].columns.values.tolist()}"  
+                msg += f", columns={dict_df[target][key].columns.values.tolist()}"
             if args.debug:
                 print(msg, flush=True)
 
@@ -315,7 +311,7 @@ def compute_error(
                     msg += f", list={type(values_[0])} sorted"
                     p_params[key] = natsortlist(values_)
                 else:
-                    msg += f", list=empty"
+                    msg += ", list=empty"
             if args.debug:
                 print(msg, flush=True)
 
@@ -324,7 +320,7 @@ def compute_error(
         # we shall sum all the fluxZ to get the total flux for each channel and compute the error with PowerM
         # if this OK?
         # what happens when args.cooling in [meanH, gradH] ?
-        # what happen when args.cooling in [mean, grad]? 
+        # what happen when args.cooling in [mean, grad]?
         if args.debug:
             print(f"PowerM: {dict_df[target]['PowerM']}", flush=True)
             print(f"PowerH: {dict_df[target]['PowerH']}", flush=True)
@@ -338,13 +334,16 @@ def compute_error(
             # Create Flux dataframe by aggregating FluxZ columns per channel/slit
             print(f"FluxZ: {dict_df[target]['FluxZ'].keys()}", flush=True)
             print(f"FluxZ: {dict_df[target]['FluxZ']}", flush=True)
-            
+
             # Check for negative values in FluxZ
-            fluxz_data = dict_df[target]['FluxZ'].iloc[-1]
+            fluxz_data = dict_df[target]["FluxZ"].iloc[-1]
             negative_cols = fluxz_data[fluxz_data < 0]
             if not negative_cols.empty:
-                print(f"WARNING {target}: FluxZ contains negative values in columns: {negative_cols.to_dict()}", flush=True)
-            
+                print(
+                    f"WARNING {target}: FluxZ contains negative values in columns: {negative_cols.to_dict()}",
+                    flush=True,
+                )
+
             # Get channel/slit names from Dh parameters
             flux_by_channel = {}
             for dh_param in p_params["Dh"]:
@@ -352,38 +351,41 @@ def compute_error(
                 # Create regex pattern to match FluxZ columns for this channel
                 # e.g., "M9_Bi_Slit0" -> match "FluxZ0_M9_Bi_Slit0", "FluxZ1_M9_Bi_Slit0", etc.
                 pattern = re.compile(rf"FluxZ\d+_{re.escape(cname)}$")
-                
+
                 # Find all matching FluxZ columns
-                matching_cols = [
-                    col for col in dict_df[target]["FluxZ"].columns
-                    if pattern.match(col)
-                ]
-                
+                matching_cols = [col for col in dict_df[target]["FluxZ"].columns if pattern.match(col)]
+
                 if matching_cols:
                     # Sum all FluxZ columns for this channel
                     flux_by_channel[cname] = dict_df[target]["FluxZ"][matching_cols].iloc[-1].sum()
                     if args.debug:
-                        print(f"{target}: {cname} - matched columns: {matching_cols}, total flux: {flux_by_channel[cname]:.3f}", flush=True)
+                        print(
+                            f"{target}: {cname} - matched columns: {matching_cols}, total flux: {flux_by_channel[cname]:.3f}",
+                            flush=True,
+                        )
                 else:
                     if args.debug:
                         print(f"{target}: WARNING - no FluxZ columns found for {cname}", flush=True)
-            
+
             # Create Flux dataframe from aggregated values
             dict_df[target]["Flux"] = pd.DataFrame([flux_by_channel])
-            print(f"{target}: created Flux dataframe from FluxZ with columns: {dict_df[target]['Flux'].columns.values.tolist()}", flush=True)
-            
+            print(
+                f"{target}: created Flux dataframe from FluxZ with columns: {dict_df[target]['Flux'].columns.values.tolist()}",
+                flush=True,
+            )
+
         SFlux_H = dict_df[target]["Flux"].iloc[-1].sum()
         print(f"{target}: SFlux_H={SFlux_H:.3f}", flush=True)
 
         if args.debug:
-            print(f'Flux: {type(dict_df[target]["Flux"])}', flush=True)
+            print(f"Flux: {type(dict_df[target]['Flux'])}", flush=True)
         sortedflux = dict_df[target]["Flux"].copy(deep=True)
         t_headers = ["Part", "Flux[MW]"]
         t_parts = sortedflux.columns.values.tolist()
         # t_power = sortedflux.iloc[-1]
-        t_power = [f"{s/1.e+6:.3f}" for s in sortedflux.iloc[-1].tolist()]
+        t_power = [f"{s / 1.0e6:.3f}" for s in sortedflux.iloc[-1].tolist()]
         # print(type(t_power.tolist()), flush=True)
-        print(tabulate(list(zip(t_parts, t_power)), headers=t_headers), flush=True)
+        print(tabulate(list(zip(t_parts, t_power, strict=True)), headers=t_headers), flush=True)
 
         Powers_Diff = abs(PowerM - SPower_H)
         PowerFlux_Diff = abs(PowerM - SFlux_H)
@@ -398,7 +400,7 @@ def compute_error(
         t_power = dict_df[target]["PowerH"].iloc[-1]
         t_U = dict_df[target]["PowerH"].iloc[-1] / dict_df[target]["target"]
         print(
-            tabulate(list(zip(t_parts, t_power, t_U)), headers=t_headers),
+            tabulate(list(zip(t_parts, t_power, t_U, strict=False)), headers=t_headers),
             flush=True,
         )
 
@@ -412,7 +414,9 @@ def compute_error(
                 print(f"{target}: {key}={p_params[key]}", flush=True)
 
         Ptol = 1e-2
-        print(f"{target}: it={it} Power={PowerM:.3f} SPower_H={SPower_H:.3f} SFlux_H={SFlux_H:.3f}  Powers_Diff={Powers_Diff:.3f} PowerFlux_Diff={PowerFlux_Diff:.3f}",)
+        print(
+            f"{target}: it={it} Power={PowerM:.3f} SPower_H={SPower_H:.3f} SFlux_H={SFlux_H:.3f}  Powers_Diff={Powers_Diff:.3f} PowerFlux_Diff={PowerFlux_Diff:.3f}",
+        )
 
         if PowerM == 0:
             raise ValueError(
@@ -420,16 +424,16 @@ def compute_error(
                 "Check solver output and boundary conditions."
             )
         assert Powers_Diff / PowerM <= Ptol, (
-            f"Power!=SPower_H:{100*Powers_Diff/PowerM:.3f}%  Power={PowerM:.3f} SPower_H={SPower_H:.3f}"
+            f"Power!=SPower_H:{100 * Powers_Diff / PowerM:.3f}%  Power={PowerM:.3f} SPower_H={SPower_H:.3f}"
         )
         assert PowerFlux_Diff / PowerM <= Ptol, (
-            f"Power!=SFlux_H:{100*PowerFlux_Diff/PowerM:.3f}%   Power={PowerM:.3f} SFlux_H={SFlux_H:.3f}"
+            f"Power!=SFlux_H:{100 * PowerFlux_Diff / PowerM:.3f}%   Power={PowerM:.3f} SFlux_H={SFlux_H:.3f}"
         )
 
         # get dict_df[target]["Flux"] column names
         for i, cname in enumerate(sortedflux.columns.values.tolist()):
             print(
-                f'{target} Channel{i} Flux[cname={cname}]: {dict_df[target]["Flux"][cname].iloc[-1]:.3f}',
+                f"{target} Channel{i} Flux[cname={cname}]: {dict_df[target]['Flux'][cname].iloc[-1]:.3f}",
                 flush=True,
             )
 
@@ -460,26 +464,23 @@ def compute_error(
             err_max_h = max(err_max_h, th_output.max_error_heat_coeff)
 
             print(
-                f"{target} cooling={args.cooling}: it={it} "
-                f"err_max_dT={err_max_dT:.3e}, err_max_h={err_max_h:.3e}",
+                f"{target} cooling={args.cooling}: it={it} err_max_dT={err_max_dT:.3e}, err_max_h={err_max_h:.3e}",
                 flush=True,
             )
 
-            # Accumulate per-target outlet data for multi-magnet site mixing
+            # Accumulate per-target outlet data for multi-magnet assembly mixing
             Tout = th_output.outlet_temp_mixed
             _steam = steam(Tout, Pressure)
             List_Tout.append(Tout)
-            List_VolMassout.append(_steam.rho)
-            List_SpecHeatout.append(_steam.cp * 1.0e3)
+            List_VolMassout.append(_steam.density)  # kg/m³
+            List_SpecHeatout.append(_steam.specific_heat)  # already J/kg/K
             List_Qout.append(th_output.total_flow_rate)
             del _steam
 
     if args.update_cooling and len(List_Tout) > 1:
-        Tout_site = compute_mixed_outlet_temperature(
-            List_Tout, List_VolMassout, List_SpecHeatout, List_Qout
-        )
-        print(f"MSITE Tout={Tout_site}", flush=True)
-        dict_df[target]["MSite_Tout"] = Tout_site
+        Tout_assembly = compute_mixed_outlet_temperature(List_Tout, List_VolMassout, List_SpecHeatout, List_Qout)
+        print(f"Assembly Tout={Tout_assembly}", flush=True)
+        dict_df[target]["Assembly_Tout"] = Tout_assembly
 
     del List_Tout
     del List_VolMassout

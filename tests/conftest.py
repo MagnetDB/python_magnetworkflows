@@ -23,13 +23,11 @@ def pytest_configure(config):
     """Register custom markers so pytest does not warn about unknown marks."""
     config.addinivalue_line(
         "markers",
-        "feelpp: mark test as requiring the feelpp Debian system package "
-        "(deselect with '-m not feelpp')",
+        "feelpp: mark test as requiring the feelpp Debian system package (deselect with '-m not feelpp')",
     )
     config.addinivalue_line(
         "markers",
-        "slow: mark test as requiring real simulation data and significant runtime "
-        "(deselect with '-m not slow')",
+        "slow: mark test as requiring real simulation data and significant runtime (deselect with '-m not slow')",
     )
 
 

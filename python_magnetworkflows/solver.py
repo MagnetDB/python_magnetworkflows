@@ -1,20 +1,15 @@
-from typing import Optional
-
-import re
-import os
-import shutil
-import numpy as np
-
+import gc
 import json
-from tabulate import tabulate
+import os
+import re
+import shutil
 
 import feelpp.core as fppc
-import feelpp.toolboxes as fppt
-import feelpp.toolboxes.core as fpptb
 import feelpp.toolboxes.cfpdes as cfpdes
-
+import feelpp.toolboxes.core as fpptb
+import numpy as np
 import pandas as pd
-import gc
+from tabulate import tabulate
 
 from .params import getparam, resolve_cfgdir_path
 
@@ -46,9 +41,7 @@ def create_field(
         if field != "sigma" and field != "alpha":
             if feelpp_env.isMasterRank():
                 print(f"fields[{field}]={data}", flush=True)
-            Xh = fppc.functionSpace(
-                space=data["space"], mesh=feel_pb.mesh(), order=data["order"]
-            )
+            Xh = fppc.functionSpace(space=data["space"], mesh=feel_pb.mesh(), order=data["order"])
             usave = Xh.element()
 
             for param in params:
@@ -75,13 +68,11 @@ def init_field(e, jsonmodel: str, meshmodel: str, dimension: int):
 
     # Use absolute path for basedir
     basedir = os.path.dirname(os.path.abspath(jsonmodel))
-    with open(jsonmodel, "r") as file:
+    with open(jsonmodel) as file:
         data = json.load(file)
 
     if dimension == 3:
-        m2d = fppc.load(
-            fppc.mesh(dim=dimension, realdim=dimension), name=meshmodel, verbose=1
-        )
+        m2d = fppc.load(fppc.mesh(dim=dimension, realdim=dimension), name=meshmodel, verbose=1)
     else:
         m2d = fppc.load(fppc.mesh(dim=dimension), name=meshmodel, verbose=1)
 
@@ -94,9 +85,7 @@ def init_field(e, jsonmodel: str, meshmodel: str, dimension: int):
                     basis = value["basis"]
                     # split basis into Space + order:
                     split = re.split(r"(\d+)", basis)
-                    Xh = fppc.functionSpace(
-                        space=split[0], mesh=m2d, order=int(split[1])
-                    )
+                    Xh = fppc.functionSpace(space=split[0], mesh=m2d, order=int(split[1]))
                     usave = Xh.element()
 
                     for param in data["Parameters"]:
@@ -126,7 +115,7 @@ def update(jsonmodel: str, parameters: dict, debug: bool):
     """
     Update jsonmodel with parameters
     """
-    with open(jsonmodel, "r") as jsonfile:
+    with open(jsonmodel) as jsonfile:
         dict_json = json.loads(jsonfile.read())
         dict_json["Parameters"] = parameters
 
@@ -144,8 +133,8 @@ def init(
     pwd: str,
     jsonmodel: str,
     meshmodel: str,
-    directory: Optional[str] = None,
-    dimension: Optional[int] = 2,
+    directory: str | None = None,
+    dimension: int = 2,
 ):
     """
     init feelp env and feelpp problem
@@ -164,7 +153,6 @@ def init(
         f"init: cfgfile={cfgfile}, jsonmodel={jsonmodel}, meshmodel={meshmodel}",
         flush=True,
     )
-
 
     if not e:
         e = fppc.Environment(
@@ -215,7 +203,7 @@ def solve(
     # suffix of tmp files
     post = ""
     for target, values in targets.items():
-        post += f'{target}={values["objectif"]}{values["unit"]}-'
+        post += f"{target}={values['objectif']}{values['unit']}-"
 
     basedir = os.path.dirname(os.path.abspath(jsonmodel))
 
@@ -227,9 +215,7 @@ def solve(
     if e.isMasterRank():
         isFile = os.path.isfile(save_json)
         if isFile:
-            raise RuntimeError(
-                f"solve: backup {jsonmodel} to {save_json} - fails since file already exists"
-            )
+            raise RuntimeError(f"solve: backup {jsonmodel} to {save_json} - fails since file already exists")
         else:
             # Rename the file
             shutil.copy2(jsonmodel, save_json)
@@ -238,9 +224,7 @@ def solve(
             save_h5 = f"{basedir}/{field}.h5.init"
             isFile = os.path.isfile(save_h5)
             if isFile:
-                raise RuntimeError(
-                    f"solve: backup {field}.h5 to {save_h5} - fails since file already exists"
-                )
+                raise RuntimeError(f"solve: backup {field}.h5 to {save_h5} - fails since file already exists")
             else:
                 # Rename the file
                 shutil.copy2(f"{basedir}/{field}.h5", save_h5)
@@ -268,17 +252,11 @@ def solve(
             new_json = jsonmodel.replace(".json", f"-iter={it}-{post[:-1]}.json")
             print(f"make a copy of files for it={it}, new_json={new_json}", flush=True)
 
-            with open(jsonmodel, "r") as jsonfile:
+            with open(jsonmodel) as jsonfile:
                 dict_json = json.loads(jsonfile.read())
-                dict_json["Meshes"]["cfpdes"]["Fields"]["U"][
-                    "filename"
-                ] = f"$cfgdir/U-iter={it}-{post[:-1]}.h5"
+                dict_json["Meshes"]["cfpdes"]["Fields"]["U"]["filename"] = f"$cfgdir/U-iter={it}-{post[:-1]}.h5"
                 csvfiles = np.unique(
-                    [
-                        value["filename"]
-                        for p, value in dict_json["Parameters"].items()
-                        if isinstance(value, dict)
-                    ]
+                    [value["filename"] for p, value in dict_json["Parameters"].items() if isinstance(value, dict)]
                 )
                 for file in csvfiles:
                     _file = resolve_cfgdir_path(file, basedir)
@@ -298,9 +276,7 @@ def solve(
             f.solve()
             f.exportResults()
         except Exception as exc:
-            raise RuntimeError(
-                "cfpdes solver or exportResults fails - check feelpp logs for more info"
-            ) from exc
+            raise RuntimeError("cfpdes solver or exportResults fails - check feelpp logs for more info") from exc
 
         # TODO: get csv to look for depends on cfpdes model used
         from .error import compute_error
@@ -349,11 +325,7 @@ def solve(
                 flush=True,
             )
 
-        if (
-            err_max <= args.eps
-            and err_max_dT <= args.heatTol
-            and err_max_h <= args.heatTol
-        ):
+        if err_max <= args.eps and err_max_dT <= args.heatTol and err_max_h <= args.heatTol:
             break
 
         create_field(e, f, fields, targets, parameters, basedir, args.debug)
@@ -376,9 +348,7 @@ def solve(
             for target in targets:
                 for param in params[target]:
                     if args.debug:
-                        print(
-                            f"f.addParameterInModelProperties({param}, {parameters[param]}), rank={comm.localRank()}"
-                        )
+                        print(f"f.addParameterInModelProperties({param}, {parameters[param]}), rank={comm.localRank()}")
                     f.addParameterInModelProperties(param, parameters[param])
 
             selected_params = ["hw", "dTw"]

@@ -9,8 +9,8 @@ This is documented in tests so that a future fix to this naming
 inconsistency is easy to identify.
 """
 
-import pytest
 import pandas as pd
+import pytest
 
 from python_magnetworkflows.real_methods import getMax, getMean, getMin
 

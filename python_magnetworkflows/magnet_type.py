@@ -19,10 +19,7 @@ class MagnetType(Enum):
         for member in cls:
             if member.value == value_lower:
                 return member
-        raise ValueError(
-            f"Invalid magnet type '{value}'. "
-            f"Must be one of: {', '.join([m.value for m in cls])}"
-        )
+        raise ValueError(f"Invalid magnet type '{value}'. Must be one of: {', '.join([m.value for m in cls])}")
 
 
 # Configuration constants
@@ -49,31 +46,20 @@ def validate_magnet_config(magnet_type: MagnetType, values: dict) -> None:
     required_keys = ["type", "value", "flow"]
     missing_keys = [key for key in required_keys if key not in values]
     if missing_keys:
-        raise ValueError(
-            f"Missing required configuration keys: {', '.join(missing_keys)}"
-        )
+        raise ValueError(f"Missing required configuration keys: {', '.join(missing_keys)}")
 
     # Validate numeric values
     if not isinstance(values["value"], (int, float)) or values["value"] <= 0:
-        raise ValueError(
-            f"Invalid 'value' parameter: {values['value']}. "
-            "Must be a positive number."
-        )
+        raise ValueError(f"Invalid 'value' parameter: {values['value']}. Must be a positive number.")
 
     # Validate optional numeric parameters
     if "relax" in values:
         if not isinstance(values["relax"], (int, float)) or values["relax"] < 0:
-            raise ValueError(
-                f"Invalid 'relax' parameter: {values['relax']}. "
-                "Must be a non-negative number."
-            )
+            raise ValueError(f"Invalid 'relax' parameter: {values['relax']}. Must be a non-negative number.")
 
     if "inductance" in values:
         if not isinstance(values["inductance"], (int, float)) or values["inductance"] < 0:
-            raise ValueError(
-                f"Invalid 'inductance' parameter: {values['inductance']}. "
-                "Must be a non-negative number."
-            )
+            raise ValueError(f"Invalid 'inductance' parameter: {values['inductance']}. Must be a non-negative number.")
 
     if "heatCorrelationFuzzyFactor" in values:
         if (
@@ -87,7 +73,4 @@ def validate_magnet_config(magnet_type: MagnetType, values: dict) -> None:
 
     if "pextra" in values:
         if not isinstance(values["pextra"], (int, float)) or values["pextra"] <= 0:
-            raise ValueError(
-                f"Invalid 'pextra' parameter: {values['pextra']}. "
-                "Must be a positive number."
-            )
+            raise ValueError(f"Invalid 'pextra' parameter: {values['pextra']}. Must be a positive number.")

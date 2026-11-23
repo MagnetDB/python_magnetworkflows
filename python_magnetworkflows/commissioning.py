@@ -2,26 +2,26 @@
 Run feelpp model
 """
 
-import sys
-import os
 import configparser
 import gc
+import json
+import os
+import sys
 
 import pandas as pd
-import json
 
+from .args import options
+from .export import exportResults
+from .measures import loadMdata
 from .oneconfig import oneconfig
 from .solver import init
-from .args import options
-from .measures import loadMdata
-from .export import exportResults
 
 
 def main():
     fname = "commissioning"
     description = "Cfpdes model for Commisionning"
     epilog = (
-        "Setup for Magnet or Site Commissioning\n"
+        "Setup for Magnet or Assembly Commissioning\n"
         "Workflow: actually fix current and compute cooling BCs using selected heatcorrelation\n"
         "\n"
         "Before running you need to have a flow_params for each magnet\n"
@@ -46,7 +46,7 @@ def main():
     jsonmodel = ""
     meshmodel = ""
     feelpp_config = configparser.ConfigParser()
-    with open(args.cfgfile, "r") as inputcfg:
+    with open(args.cfgfile) as inputcfg:
         feelpp_config.read_string("[DEFAULT]\n[main]\n" + inputcfg.read())
         if "case" in feelpp_config:
             dim = int(feelpp_config["case"]["dimension"])
@@ -74,7 +74,7 @@ def main():
 
     # Get Parameters from JSON model file
     parameters = {}
-    with open(jsonmodel, "r") as jsonfile:
+    with open(jsonmodel) as jsonfile:
         dict_json = json.loads(jsonfile.read())
         parameters = dict_json["Parameters"]
 
@@ -138,7 +138,7 @@ def main():
         else:
             Currents.append(values["value"])
 
-    global_df["MSite"] = {"U": pd.DataFrame()}
+    global_df["Assembly"] = {"U": pd.DataFrame()}
 
     targets = {}
     postvalues = {}
@@ -155,7 +155,7 @@ def main():
     pfields = ['I', 'PowerH', 'MinTH', 'MeanTH', 'MaxTH', 'Flux',
                 'MinVonMises', 'MeanVonMises', 'MaxVonMises',
                 'MinHoop', 'MeanHoop', 'MaxHoop']
-    
+
     """
 
     nstep = 0
@@ -190,9 +190,7 @@ def main():
             table = table.iloc[-1:].drop(["it"], axis=1)
             table["I"] = post[:-1]
             table.set_index("I", inplace=True)
-            global_df["MSite"]["U"] = pd.concat(
-                [global_df["MSite"]["U"], table.iloc[-1:]]
-            )
+            global_df["Assembly"]["U"] = pd.concat([global_df["Assembly"]["U"], table.iloc[-1:]])
             table_final = pd.DataFrame([f"{Currents}"], columns=["measures"])
             table_final, global_df = exportResults(
                 args,
@@ -221,9 +219,7 @@ def main():
                 if len(values["steplist"]) == step_i[mname]:
                     Commissioning = False
                 else:
-                    targets[f"{mfilter}I"]["objectif"] = values["steplist"][
-                        step_i[mname]
-                    ]
+                    targets[f"{mfilter}I"]["objectif"] = values["steplist"][step_i[mname]]
                 Currents[i] = targets[f"{mfilter}I"]["objectif"]
             else:
                 targets[f"{mfilter}I"]["objectif"] -= values["step"]
