@@ -1,88 +1,122 @@
 Bootstrap: docker
-From: debian:13
+From: ghcr.io/feelpp/magnettools-db:1.2.6-4-amd64
 
-%environment
-export OMPI_MCA_btl_vader_single_copy_mechanism=none
+# MagnetWorkflows image: Feel++ (latest APT channel) + python_magnetworkflows.
+#
+# - Base image: Debian trixie with MagnetTools 1.2.6 already installed
+#   (python3-magnettools, local repository /opt/magnettools/debs): no need to
+#   install it again.
+# - Feel++ from the official APT repository (debian/trixie, channel latest),
+#   see https://docs.feelpp.org/user/latest/install/get.html
+# - python_magnetworkflows and python_magnetcooling installed with uv from
+#   GitHub into /opt/magnetworkflows, a venv that also sees the system packages
+#   (Feel++ Python bindings, python3-magnettools).
+#
+# Build (SingularityCE >= 4.0 for %arguments; without an /etc/subuid entry use
+# sudo instead of --fakeroot):
+#   sudo singularity build magnetworkflows.sif singularity.def
+#   sudo singularity build --build-arg WORKFLOWS_REF=separate-cooling magnetworkflows.sif singularity.def
+# Check:
+#   singularity test magnetworkflows.sif
+
+# COOLING_REF: python_magnetcooling main (adfa1c4) fails on import
+# (waterflow.py uses warnings without importing it); fixed on
+# msite_to_assembly (9254d59).
+%arguments
+    WORKFLOWS_REF=main
+    COOLING_REF=msite_to_assembly
 
 %labels
-AUTHOR christophe.trophime@lncmi.cnrs.fr
+    Author christophe.trophime@lncmi.cnrs.fr
+    Base ghcr.io/feelpp/magnettools-db:1.2.6-4-amd64
+    Feelpp-channel latest
+    Workflows-ref {{ WORKFLOWS_REF }}
+    Cooling-ref {{ COOLING_REF }}
+
+%help
+    Feel++ (latest APT channel) and python_magnetworkflows on Debian trixie,
+    with MagnetTools 1.2.6. The workflows run from the venv
+    /opt/magnetworkflows, first on PATH, e.g.
+      python -m python_magnetworkflows.commissioning --help
+
+%environment
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    # shared-memory transport of Open MPI inside a container
+    export OMPI_MCA_btl_vader_single_copy_mechanism=none
+    export VIRTUAL_ENV=/opt/magnetworkflows
+    export PATH=/opt/magnetworkflows/bin:$PATH
 
 %post
-apt update
-apt install -y debian-keyring curl wget gpg bash-completion tree coreutils
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
 
-# Configure apt and install packages \
-wget -qO - http://apt.feelpp.org/apt.gpg | apt-key add -
-echo "deb http://apt.feelpp.org/ubuntu/noble noble latest" | tee -a /etc/apt/sources.list.d/feelpp.list
-rm -f apt.gpg
-apt update
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates wget git
 
-cp /usr/share/keyrings/debian-maintainers.gpg /etc/apt/trusted.gpg.d 
-apt-get update 
-apt-get -y install git iproute2 procps lsb-release iputils-ping nmap 
+    # Feel++ APT repository (trixie, channel latest)
+    install -d -m 0755 /etc/apt/keyrings
+    wget -qO - http://apt.feelpp.org/feelpp-archive-keyring.gpg > /etc/apt/keyrings/feelpp.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/feelpp.gpg] http://apt.feelpp.org/debian/trixie trixie latest" \
+        > /etc/apt/sources.list.d/feelpp.list
+    apt-get update
 
-apt-get -y install python3-minimal libpython3-dev
-apt-get -y install python-is-python3 python3-pip python3-venv python3-jinja2
-apt-get -y install python3-matplotlib 
-apt-get -y install python3-statsmodels 
-apt-get -y install python3-pandas python3-seaborn 
-apt-get -y install python3-numpy python3-scipy 
-apt-get -y install python3-nlopt python3-tabulate 
-apt-get -y install python3-pip python-is-python3 
-apt-get -y install python3-pint 
-apt-get -y install python3-decouple python3-requests python3-natsort 
-apt-get -y install python3-iapws 
-apt-get -y install jsonlint yamllint
-apt-get -y install zutty 
-apt-get -y install texlive-latex-base texlive-latex-extra dvipng cm-super-minimal
+    apt-get install -y \
+        feelpp-tools \
+        feelpp-data \
+        feelpp-toolboxes \
+        feelpp-toolboxes-data \
+        feelpp-toolboxes-coefficientformpdes \
+        feelpp-toolboxes-heat \
+        feelpp-toolboxes-electric \
+        feelpp-toolboxes-thermoelectric \
+        feelpp-toolboxes-solid \
+        python3-feelpp \
+        python3-feelpp-toolboxes \
+        python3-feelpp-toolboxes-core \
+        python3-feelpp-toolboxes-coefficientformpdes \
+        python3-feelpp-toolboxes-heat \
+        python3-feelpp-toolboxes-electric \
+        python3-feelpp-toolboxes-thermoelectric \
+        python3-feelpp-toolboxes-solid \
+        python3-venv \
+        python3-pip \
+        figlet
 
-apt-get -y install feelpp-quickstart feelpp-data \
-    feelpp-toolboxes \
-    feelpp-toolboxes-coefficientformpdes \
-    feelpp-toolboxes-data\
-    feelpp-toolboxes-electric \
-    feelpp-toolboxes-hdg \
-    feelpp-toolboxes-heat \
-    feelpp-toolboxes-heatfluid \
-    feelpp-toolboxes-solid \
-    feelpp-toolboxes-thermoelectric \
-    feelpp-tools \
-    python3-feelpp \
-    python3-feelpp-toolboxes \
-    python3-feelpp-toolboxes-coefficientformpdes \
-    python3-feelpp-toolboxes-core \
-    python3-feelpp-toolboxes-electric \
-    python3-feelpp-toolboxes-hdg  \
-    python3-feelpp-toolboxes-heat \
-    python3-feelpp-toolboxes-solid \
-    python3-feelpp-toolboxes-thermoelectric
+    # uv, then python_magnetworkflows in a venv that sees the system packages
+    pip3 install --break-system-packages --no-cache-dir uv
+    uv venv --system-site-packages --python /usr/bin/python3 /opt/magnetworkflows
+    # python_magnetworkflows pins numpy<2.0 while python_magnetcooling needs
+    # numpy>=2.2.4 (and Feel++ on trixie is built with NumPy 2): override the
+    # stale pin until it is relaxed in python_magnetworkflows/pyproject.toml.
+    echo "numpy>=2" > /tmp/uv-overrides.txt
+    uv pip install --python /opt/magnetworkflows/bin/python --override /tmp/uv-overrides.txt \
+        "python-magnetcooling @ git+https://github.com/MagnetDB/python_magnetcooling.git@{{ COOLING_REF }}" \
+        "python-magnetworkflows @ git+https://github.com/MagnetDB/python_magnetworkflows.git@{{ WORKFLOWS_REF }}"
+    rm -f /tmp/uv-overrides.txt
+    uv cache clean
 
-# install magnetworkflows
-echo "deb http://euler.lncmig.local/~christophe.trophime@LNCMIG.local/debian/ $(lsb_release -cs) main" > /etc/apt/sources.list.d/lncmi.list
-apt-get update
-apt-get -y install python3-simple-pid
-apt-get -y install python3-magnettools python3-magnetworkflows
+    dpkg-query -W -f='${Version}\n' libfeelpp1 > /etc/feelpp-version
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
 
-# create custom motd
-# Install figlet!
-apt update
-apt install -y figlet python-is-python3
-
-version=$(/usr/bin/feelpp_mesh_partitioner --version 2>/dev/null | tail -1 | cut -d ":" -f2)
-
-cat > /.singularity.d/env/99-motd.sh <<EOF   
+    # custom motd
+    version=$(cat /etc/feelpp-version)
+    cat > /.singularity.d/env/99-motd.sh <<EOF
 case \$0 in
     /.singularity.d/actions/shell)
-        figlet ${version}
+        figlet "Feel++ ${version}"
         echo
-        echo "MagnetWorflows (Feelpp Toolboxes)"
+        echo "MagnetWorkflows (Feel++ toolboxes, MagnetTools 1.2.6)"
         echo
         echo "Hello \$USER from shell" ;;
-    /.singularity.d/actions/exec)
-        echo "Hello \$USER from exec" ;;
-    /.singularity.d/actions/run)
-        echo "Hello \$USER from run" ;;
-    /.singularity.d/actions/test)
-        echo "Hello \$USER from test" ;;
 esac
 EOF
+
+%test
+    set -e
+    echo "Feel++ $(cat /etc/feelpp-version)"
+    command -v feelpp_toolbox_coefficientformpdes
+    command -v feelpp_mesh_partitioner
+    timeout 120 feelpp_toolbox_coefficientformpdes --version
+    timeout 120 /opt/magnetworkflows/bin/python -c "import feelpp.core, feelpp.toolboxes.cfpdes, magnettools, python_magnetcooling, python_magnetworkflows; print('imports OK')"
