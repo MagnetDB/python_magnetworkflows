@@ -131,3 +131,6 @@ log*
 tmp
 *.orig
 
+# singularity images
+*.sif
+
