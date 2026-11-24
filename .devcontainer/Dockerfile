@@ -1,7 +1,6 @@
-# FROM ghcr.io/feelpp/feelpp:v0.110.2-focal
-# feelpp:v0.111.0-alpha.5-bullseye
-# not working
-FROM debian:13
+# MagnetTools image: Debian trixie with MagnetTools 1.2.6 already installed
+# (python3-magnettools, local repository /opt/magnettools/debs).
+FROM ghcr.io/feelpp/magnettools-db:1.2.6-4-amd64
 
 
 USER root
@@ -36,16 +35,15 @@ ENV LANG=en_US.UTF-8 \
     LC_ALL=C.UTF-8
 
 
-# install Feelpp from Feelpp Debian repository
+# install Feelpp from the Feelpp Debian repository (trixie, channel latest),
+# see https://docs.feelpp.org/user/latest/install/get.html
 RUN apt update \
     && apt install -y lsb-release \
-    && apt install -y debian-keyring curl wget gpg sudo  bash-completion tree coreutils \
-    # Configure apt and install packages \
-    # && wget -q http://apt.feelpp.org/apt.gpg -O apt.gpg \
-    # && install -D -o root -g root -m 644 apt.gpg /etc/apt/keyrings/packages.feelpp.gpg \
-    && wget -qO - http://apt.feelpp.org/apt.gpg | sudo apt-key add \
-    && echo "deb http://apt.feelpp.org/ubuntu/noble noble latest" | tee -a /etc/apt/sources.list.d/feelpp.list \
-    && rm -f apt.gpg \
+    && apt install -y debian-keyring curl wget gpg sudo  bash-completion tree coreutils openssh-client \
+    && install -d -m 0755 /etc/apt/keyrings \
+    && wget -qO - http://apt.feelpp.org/feelpp-archive-keyring.gpg > /etc/apt/keyrings/feelpp.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/feelpp.gpg] http://apt.feelpp.org/debian/trixie trixie latest" \
+        > /etc/apt/sources.list.d/feelpp.list \
     && apt update \
     && cp /usr/share/keyrings/debian-maintainers.gpg /etc/apt/trusted.gpg.d \
     && apt-get update \
@@ -54,7 +52,7 @@ RUN apt update \
     #\
     && apt-get -y install build-essential python3-minimal libpython3-dev \
     && apt-get -y install python-is-python3 python3-pip python3-venv python3-jinja2 \
-    && apt-get -y install python3-autopep8 black yapf3 python3-bandit flake8 pydocstyle pylint python3-pytest mypy \
+    && apt-get -y install python3-bandit python3-pytest \
     && apt-get -y install python3-matplotlib \
     && apt-get -y install python3-statsmodels \
     && apt-get -y install python3-pandas python3-seaborn \
@@ -63,7 +61,7 @@ RUN apt update \
     && apt-get -y install python3-pip python-is-python3 \
     && apt-get -y install python3-pint \
     && apt-get -y install python3-decouple python3-requests python3-natsort \
-    && apt-get install python3-iapws \
+    && apt-get -y install python3-iapws \
     && apt-get -y install zutty \
     && apt-get -y install texlive-latex-base texlive-latex-extra dvipng \
     # \
@@ -75,8 +73,6 @@ RUN apt update \
     feelpp-toolboxes-data\
     feelpp-toolboxes-electric \
     feelpp-toolboxes-fluid \
-    feelpp-toolboxes-fsi \
-    feelpp-toolboxes-hdg \
     feelpp-toolboxes-heat \
     feelpp-toolboxes-heatfluid \
     feelpp-toolboxes-solid \
@@ -89,7 +85,6 @@ RUN apt update \
     python3-feelpp-toolboxes-core \
     python3-feelpp-toolboxes-electric \
     python3-feelpp-toolboxes-fluid \
-    python3-feelpp-toolboxes-hdg  \
     python3-feelpp-toolboxes-heat \
     python3-feelpp-toolboxes-solid \
     python3-feelpp-toolboxes-thermoelectric
