@@ -53,7 +53,6 @@ dev = [
     "ruff>=0.15.0",
     "ty>=0.0.108",
     "bandit[toml]>=1.9.0",
-    "mypy>=1.10.0",
     "pre-commit>=3.7.0",
 ]
 docs = [
@@ -106,12 +105,6 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["python_magnetworkflows"]
-
-[tool.mypy]
-python_version = "3.11"
-warn_return_any = true
-warn_unused_configs = true
-ignore_missing_imports = true   # feel++ stubs are not available
 
 [tool.ty.environment]
 python-version = "3.11"
