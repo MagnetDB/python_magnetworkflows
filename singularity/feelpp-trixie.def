@@ -1,0 +1,86 @@
+Bootstrap: docker
+From: debian:trixie
+
+# Feel++ from the official APT repository, channel "latest" (develop branch),
+# as documented in https://docs.feelpp.org/user/latest/install/get.html
+# (Debian 13 "trixie"). Version at the time of writing: 0.112.0-1.
+#
+# Build:
+#   singularity build --fakeroot feelpp-trixie.sif feelpp-trixie.def
+#   (or: sudo singularity build feelpp-trixie.sif feelpp-trixie.def)
+# Check:
+#   singularity test feelpp-trixie.sif
+#   singularity exec feelpp-trixie.sif feelpp_toolbox_coefficientformpdes --version
+#
+# The magnet packages (python_magnetworkflows, python_magnetcooling,
+# python_magnetgeo, python_magnetsetup, ...) are not installed here: bind-mount
+# the local checkouts and set PYTHONPATH, e.g.
+#   singularity exec --bind ~/github:/github \
+#     --env PYTHONPATH=/github/python_magnetworkflows:/github/python_magnetworkflows/python_magnetcooling \
+#     feelpp-trixie.sif python3 -m python_magnetworkflows.commissioning ...
+
+%labels
+    Author christophe.trophime@lncmi.cnrs.fr
+    Base debian:trixie
+    Feelpp-channel latest
+
+%help
+    Feel++ (latest APT channel) on Debian trixie: libraries, tools (mesh
+    partitioner), coefficient-form PDEs / heat / electric / thermoelectric /
+    solid toolboxes and their Python bindings, with Open MPI.
+
+%environment
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    # shared-memory transport of Open MPI inside a container
+    export OMPI_MCA_btl_vader_single_copy_mechanism=none
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates wget gpg
+
+    # Feel++ APT repository (trixie, channel latest)
+    install -d -m 0755 /etc/apt/keyrings
+    wget -qO - http://apt.feelpp.org/feelpp-archive-keyring.gpg > /etc/apt/keyrings/feelpp.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/feelpp.gpg] http://apt.feelpp.org/debian/trixie trixie latest" \
+        > /etc/apt/sources.list.d/feelpp.list
+    apt-get update
+
+    apt-get install -y \
+        libfeelpp1 \
+        feelpp-tools \
+        feelpp-data \
+        feelpp-toolboxes \
+        feelpp-toolboxes-data \
+        feelpp-toolboxes-coefficientformpdes \
+        feelpp-toolboxes-heat \
+        feelpp-toolboxes-electric \
+        feelpp-toolboxes-thermoelectric \
+        feelpp-toolboxes-solid \
+        python3-feelpp \
+        python3-feelpp-toolboxes \
+        python3-feelpp-toolboxes-core \
+        python3-feelpp-toolboxes-coefficientformpdes \
+        python3-feelpp-toolboxes-heat \
+        python3-feelpp-toolboxes-electric \
+        python3-feelpp-toolboxes-thermoelectric \
+        python3-feelpp-toolboxes-solid \
+        python3-venv \
+        python3-pip
+
+    # record the installed Feel++ version in the image
+    dpkg-query -W -f='${Version}\n' libfeelpp1 > /etc/feelpp-version
+
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%test
+    set -e
+    echo "Feel++ $(cat /etc/feelpp-version)"
+    command -v feelpp_toolbox_coefficientformpdes
+    command -v feelpp_mesh_partitioner
+    timeout 120 feelpp_toolbox_coefficientformpdes --version
+    timeout 120 python3 -c "import feelpp.core, feelpp.toolboxes.cfpdes; print('python bindings OK')"

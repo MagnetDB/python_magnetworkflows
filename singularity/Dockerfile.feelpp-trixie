@@ -1,0 +1,58 @@
+# Docker equivalent of feelpp-trixie.def, for hosts where `singularity build
+# --fakeroot` is not available (no /etc/subuid entry) and sudo is not wanted.
+# Keep both files in sync.
+#
+# Feel++ from the official APT repository, channel "latest" (develop branch),
+# as documented in https://docs.feelpp.org/user/latest/install/get.html
+# (Debian 13 "trixie").
+#
+# Build and convert to a Singularity image (no root needed, only access to the
+# Docker daemon):
+#   docker build -t feelpp-trixie:0.112.0 -f Dockerfile.feelpp-trixie .
+#   singularity build ~/singularity/feelpp-v0.112.0-trixie.sif docker-daemon://feelpp-trixie:0.112.0
+# Check (the %test section of feelpp-trixie.def is not carried over):
+#   singularity exec feelpp-v0.112.0-trixie.sif feelpp_toolbox_coefficientformpdes --version
+
+FROM debian:trixie
+
+LABEL org.opencontainers.image.authors="christophe.trophime@lncmi.cnrs.fr" \
+      org.opencontainers.image.description="Feel++ (latest APT channel) on Debian trixie: libraries, tools, cfpdes/heat/electric/thermoelectric/solid toolboxes and Python bindings"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    OMPI_MCA_btl_vader_single_copy_mechanism=none
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates wget gpg \
+ && install -d -m 0755 /etc/apt/keyrings \
+ && wget -qO - http://apt.feelpp.org/feelpp-archive-keyring.gpg > /etc/apt/keyrings/feelpp.gpg \
+ && echo "deb [signed-by=/etc/apt/keyrings/feelpp.gpg] http://apt.feelpp.org/debian/trixie trixie latest" \
+        > /etc/apt/sources.list.d/feelpp.list \
+ && apt-get update \
+ && apt-get install -y \
+        libfeelpp1 \
+        feelpp-tools \
+        feelpp-data \
+        feelpp-toolboxes \
+        feelpp-toolboxes-data \
+        feelpp-toolboxes-coefficientformpdes \
+        feelpp-toolboxes-heat \
+        feelpp-toolboxes-electric \
+        feelpp-toolboxes-thermoelectric \
+        feelpp-toolboxes-solid \
+        python3-feelpp \
+        python3-feelpp-toolboxes \
+        python3-feelpp-toolboxes-core \
+        python3-feelpp-toolboxes-coefficientformpdes \
+        python3-feelpp-toolboxes-heat \
+        python3-feelpp-toolboxes-electric \
+        python3-feelpp-toolboxes-thermoelectric \
+        python3-feelpp-toolboxes-solid \
+        python3-venv \
+        python3-pip \
+ && dpkg-query -W -f='${Version}\n' libfeelpp1 > /etc/feelpp-version \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+CMD ["/bin/bash"]
