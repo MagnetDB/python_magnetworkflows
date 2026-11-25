@@ -89,6 +89,9 @@ RUN apt update \
     python3-feelpp-toolboxes-solid \
     python3-feelpp-toolboxes-thermoelectric
 
+# uv, used by setup-uv.sh
+COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /uvx /bin/
+
 #set up user so that we do not run as root
 RUN groupadd --gid ${USER_GID} ${USERNAME} \
     && useradd -m -s /bin/bash --uid ${USER_UID} --gid ${USER_GID} -G sudo,video ${USERNAME} \
