@@ -17,7 +17,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # will be updated to match your local UID/GID (when using the dockerFile property).
 # See https://aka.ms/vscode-remote/containers/non-root-user for details.
 ARG USERNAME=feelpp
-ARG USER_UID=1001
+ARG USER_UID=1000
 ARG USER_GID=$USER_UID
 
 # for singularity
@@ -90,12 +90,13 @@ RUN apt update \
     python3-feelpp-toolboxes-thermoelectric
 
 #set up user so that we do not run as root
-RUN useradd -m -s /bin/bash -G sudo,video ${USERNAME} \
+RUN groupadd --gid ${USER_GID} ${USERNAME} \
+    && useradd -m -s /bin/bash --uid ${USER_UID} --gid ${USER_GID} -G sudo,video ${USERNAME} \
     && mkdir -p  /etc/sudoers.d/ \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/${USERNAME} \
-    && mkdir -p ~${USERNAME}/.ssh/ \
-    && ssh-keyscan github.com >> ~${USERNAME}/.ssh/known_hosts \
-    && chown -R ${USER_UID}:${USER_GID} ~${USERNAME}/.ssh
+    && mkdir -p /home/${USERNAME}/.ssh/ \
+    && ssh-keyscan github.com >> /home/${USERNAME}/.ssh/known_hosts \
+    && chown -R ${USER_UID}:${USER_GID} /home/${USERNAME}/.ssh
 
 # Switch back to dialog for any ad-hoc use of apt-get
 ENV DEBIAN_FRONTEND=dialog
