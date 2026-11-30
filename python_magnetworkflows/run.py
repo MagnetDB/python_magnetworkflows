@@ -89,6 +89,16 @@ def main():
         type=int,
         default=100,
     )
+    parser.add_argument(
+        "--eps",
+        help="requested tolerance, forwarded to the workflow (default: workflow default, 1.e-3)",
+        type=float,
+    )
+    parser.add_argument(
+        "--heatTol",
+        help="heat tolerance, forwarded to the workflow (default: workflow default, 1.e-2)",
+        type=float,
+    )
     parser.add_argument("--debug", help="activate debug", action="store_true")
     args = parser.parse_args()
     args.cfgfile = os.path.abspath(args.cfgfile)
@@ -138,6 +148,10 @@ def main():
                     if cool == "gradHZH":
                         cool = "gradHZ"
                     commandline = f"mpiexec -n {args.np} -bind-to core python -m python_magnetworkflows.{args.type} --mdata '{args.mdata}' {basedir}/{cooling}/{cfgfile} --reloadcfg --cooling {cool} --heatcorrelation {heatcorrelation} --friction {friction} --itermax {args.itermax}"
+                    if args.eps is not None:
+                        commandline += f" --eps {args.eps}"
+                    if args.heatTol is not None:
+                        commandline += f" --heatTol {args.heatTol}"
                     if args.debug:
                         commandline = commandline + " --debug "
                     f.write(
