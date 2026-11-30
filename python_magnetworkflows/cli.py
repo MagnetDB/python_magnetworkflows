@@ -3,6 +3,7 @@ Run feelpp model
 """
 
 import configparser
+import gc
 import json
 import os
 import sys
@@ -134,6 +135,11 @@ def main():
         print(f"change back working directory to {pwd}", flush=True)
         os.chdir(pwd)
 
+    # Free the Feel++ objects while the Environment still exists: left to the
+    # interpreter exit, they may be destroyed after it (MPI/PETSc finalized),
+    # which segfaults after the results are written.
+    del f
+    gc.collect()
     return 0
 
 
