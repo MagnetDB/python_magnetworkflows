@@ -87,6 +87,10 @@ def exportResults(
                         print(f"append to list_dfT (key={_key}, col={len(_df.columns.tolist())}):\n{_df}", flush=True)
                         list_dfT.append(_df)
                 # list_dfT = [_df for keyT, _df in df.items() if isinstance(dfT, pd.DataFrame)]
+                if not list_dfT:
+                    # no table to export, e.g. DTZ / HeatCoeffZ (gradHZ, gradHZH):
+                    # per-section lists, already written to the Tw_*.csv tables
+                    continue
                 if args.debug:
                     print(f"keys={[keyT for keyT, dfT in df.items()]}", flush=True)
                     for _dft in list_dfT:
