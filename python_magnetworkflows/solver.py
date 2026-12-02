@@ -162,8 +162,11 @@ def init(
     )
 
     if not e:
+        # Feel++ >= 0.112: the global FunctionSpaceManager keeps a strong ref to
+        # the Ensight export P0/P1 spaces, hence to their mesh: with --reloadcfg
+        # every discarded toolbox stays in memory (~0.5 GB per outer iteration).
         e = fppc.Environment(
-            [f"{fname}.py"],
+            [f"{fname}.py", "--functionspace.manager.enable=false"],
             opts=fpptb.toolboxes_options("coefficient-form-pdes", "cfpdes"),
             config=fppc.localRepository(directory),
         )
