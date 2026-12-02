@@ -60,9 +60,14 @@ def create_field(
                 print(f"create_field: {field} done (wd={wd})", flush=True)
 
 
-def init_field(e, jsonmodel: str, meshmodel: str, dimension: int):
+def init_field(e, jsonmodel: str, meshmodel: str, dimension: int, mesh=None):
     """
-    create and save a field in h5"""
+    create and save a field in h5
+
+    mesh: build the field on this mesh (e.g. the toolbox mesh) instead of
+    loading meshmodel. fppc.load() re-partitions the mesh, so in parallel a
+    field saved on it does not match the partition of the toolbox mesh.
+    """
     if e.isMasterRank():
         print(f"init_field: jsonmodel={jsonmodel}, meshmodel={meshmodel}, cwd={os.getcwd()}", flush=True)
 
@@ -71,7 +76,9 @@ def init_field(e, jsonmodel: str, meshmodel: str, dimension: int):
     with open(jsonmodel) as file:
         data = json.load(file)
 
-    if dimension == 3:
+    if mesh is not None:
+        m2d = mesh
+    elif dimension == 3:
         m2d = fppc.load(fppc.mesh(dim=dimension, realdim=dimension), name=meshmodel, verbose=1)
     else:
         m2d = fppc.load(fppc.mesh(dim=dimension), name=meshmodel, verbose=1)
@@ -178,6 +185,21 @@ def init(
     f.init()
     if e.isMasterRank():
         print("Init problem done", flush=True)
+
+    if e.numberOfProcessors() > 1:
+        # init_field built U.h5 on fppc.load()'s mesh, which the Feel++ binding
+        # re-partitions (_rebuild_partitions=true): its layout does not match the
+        # toolbox mesh, which keeps the partitions of the mesh file. Rebuild the
+        # fields on the toolbox mesh and reload the toolbox, as solve() does.
+        init_field(e, jsonmodel, meshmodel, dimension, mesh=f.mesh())
+        del f
+        gc.collect()
+        e.worldComm().barrier()
+        e.setConfigFile(cfgfile)
+        f = cfpdes.cfpdes(dim=dimension)
+        f.init()
+        if e.isMasterRank():
+            print("Init problem done (fields rebuilt on the toolbox mesh)", flush=True)
     # f.printAndSaveInfo()
     return (e, f, fields)
 
